@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+<title>Rombo · control orientado</title>
+<style>
+  :root { --go:#00c853; --stop:#d50000; --bg:#0d0f12; --card:#181b20; --line:#2a2f37; --txt:#eef1f5; --mut:#8b94a3; --acc:#4da3ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--txt); font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  body { overscroll-behavior: none; }
+  .screen { display:none; min-height:100%; }
+  .screen.on { display:block; }
+  .wrap { max-width:560px; margin:0 auto; padding:18px 16px 40px; }
+  h1 { font-size:26px; margin:6px 0 4px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:22px 0 8px; }
+  p.sub { color:var(--mut); margin:0 0 18px; line-height:1.4; }
+  .btn { display:block; width:100%; padding:16px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:17px; font-weight:600; text-align:left; cursor:pointer; margin-bottom:10px; }
+  .btn small { display:block; font-weight:400; color:var(--mut); font-size:14px; margin-top:4px; }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:#001; text-align:center; }
+  .btn.go { background:var(--go); border-color:var(--go); color:#001; text-align:center; }
+  .btn.stop { background:var(--stop); border-color:var(--stop); color:#fff; text-align:center; }
+  .btn.ghost { background:transparent; text-align:center; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { padding:10px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:15px; cursor:pointer; }
+  .chip.sel { background:var(--acc); color:#001; border-color:var(--acc); font-weight:600; }
+  .help { color:var(--mut); font-size:14px; line-height:1.45; margin:10px 2px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .room { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .room .code { font-size:44px; font-weight:800; letter-spacing:.12em; font-variant-numeric: tabular-nums; }
+  .room .lbl { color:var(--mut); font-size:13px; }
+  .link { font-size:13px; color:var(--acc); word-break:break-all; margin-top:6px; }
+  .status { font-size:14px; color:var(--mut); margin-top:6px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#666; margin-right:6px; vertical-align:middle; }
+  .dot.ok { background:var(--go); } .dot.bad { background:var(--stop); }
+  .slider { margin:12px 0; }
+  .slider label { display:flex; justify-content:space-between; font-size:15px; margin-bottom:6px; }
+  .slider label b { font-variant-numeric: tabular-nums; }
+  input[type=range] { width:100%; accent-color: var(--acc); }
+  .toggle { display:flex; align-items:center; justify-content:space-between; padding:10px 0; font-size:15px; border-top:1px solid var(--line); }
+  .toggle input { width:22px; height:22px; accent-color: var(--acc); }
+  svg.map { width:100%; height:auto; display:block; background:#13261a; border-radius:12px; border:1px solid #234a30; }
+  .live { margin-top:14px; }
+  .info { font-size:22px; font-weight:700; text-align:center; min-height:30px; margin:10px 0; }
+  .bigcolor { height:0; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:900; overflow:hidden; }
+  .bigcolor.on { height:120px; }
+  .counter { text-align:center; color:var(--mut); font-size:14px; }
+  .passbtn { height:34vh; min-height:180px; font-size:44px; border-radius:22px; }
+  input.code { font-size:40px; letter-spacing:.2em; text-align:center; width:100%; padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-weight:800; }
+
+  /* ---- pantalla de señales ---- */
+  #display { position:fixed; inset:0; background:#000; display:none; user-select:none; -webkit-user-select:none; }
+  #display.on { display:flex; }
+  .zone { flex:1; display:flex; align-items:center; justify-content:center; position:relative; background:#000; color:#fff; font-weight:900; line-height:1; text-align:center; }
+  .zone + .zone { border-left:2px solid #111; }
+  .zone .z-txt { font-size:62vmin; }
+  .zone .z-txt.long { font-size:13vmin; padding:0 4vmin; }
+  #display.multi .zone .z-txt { font-size:30vmin; }
+  .zone .z-lbl { position:absolute; bottom:max(14px, env(safe-area-inset-bottom)); left:0; right:0; font-size:14px; font-weight:500; color:#555; }
+  .zone.lit .z-lbl { display:none; }
+  #dispbar { position:fixed; top:max(10px, env(safe-area-inset-top)); right:12px; font-size:13px; color:#555; z-index:3; display:flex; align-items:center; gap:10px; }
+  #dispbar button { background:#111; color:#777; border:1px solid #222; border-radius:10px; padding:8px 12px; font-size:14px; }
+  #paused { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; background:rgba(0,0,0,.85); z-index:4; }
+  #paused.on { display:flex; }
+  #paused .btn { width:260px; }
+  #nosleep { position:fixed; width:1px; height:1px; opacity:0; pointer-events:none; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- ============ INICIO ============ -->
+<section id="home" class="screen">
+  <div class="wrap">
+    <h1>⚽ Rombo</h1>
+    <p class="sub">Entrenamiento de control orientado: mirar antes de recibir y controlar hacia donde marca la señal.</p>
+    <button class="btn" data-go="ctrl">🎮 Control <small>En tu celular. Elegís el ejercicio y disparás las señales.</small></button>
+    <button class="btn" data-go="join">📱 Pantalla <small>En cada celular viejo que va alrededor.</small></button>
+    <button class="btn" data-go="solo">🔲 Una sola pantalla <small>Sin conexión. Un celular adelante dividido en izquierda / girá / derecha.</small></button>
+    <p class="help">Todos los celulares tienen que tener internet (el wifi de casa alcanza) sólo para conectarse entre sí.</p>
+  </div>
+</section>
+
+<!-- ============ CONTROL ============ -->
+<section id="ctrl" class="screen">
+  <div class="wrap">
+    <div class="card room">
+      <div>
+        <div class="lbl">SALA</div>
+        <div class="code" id="c-code">····</div>
+      </div>
+      <div style="text-align:right">
+        <div class="status" id="c-status"><span class="dot"></span>Conectando…</div>
+        <div class="link" id="c-link"></div>
+      </div>
+    </div>
+
+    <h2>Escenario</h2>
+    <div class="chips" id="c-scen"></div>
+    <p class="help" id="c-scen-help"></p>
+    <div style="margin-top:10px"><svg class="map" id="c-map" viewBox="0 0 100 100"></svg></div>
+    <button class="btn ghost" id="c-test" style="margin-top:10px">Probar pantallas (se prende cada una con su nombre)</button>
+
+    <h2>Nivel</h2>
+    <div class="chips" id="c-level"></div>
+    <p class="help" id="c-level-help"></p>
+
+    <h2>Ritmo</h2>
+    <div class="chips" id="c-mode">
+      <button class="chip" data-mode="auto">Automático</button>
+      <button class="chip" data-mode="manual">Manual (botón)</button>
+    </div>
+    <p class="help" id="c-mode-help"></p>
+    <div id="c-sliders"></div>
+    <div id="c-toggles"></div>
+
+    <div class="live">
+      <div class="bigcolor" id="c-big"></div>
+      <div class="info" id="c-info"></div>
+      <button class="btn go passbtn hidden" id="c-pass">¡PASÉ!</button>
+      <button class="btn pri" id="c-start">▶ Empezar</button>
+      <div class="counter" id="c-count"></div>
+    </div>
+    <button class="btn ghost" data-go="home" style="margin-top:22px">← Volver</button>
+  </div>
+</section>
+
+<!-- ============ PANTALLA: unirse ============ -->
+<section id="join" class="screen">
+  <div class="wrap">
+    <h1>📱 Pantalla</h1>
+    <div id="j-step-code">
+      <p class="sub">Poné el número de sala que aparece en el celular de control.</p>
+      <input class="code" id="j-code" inputmode="numeric" maxlength="4" placeholder="0000">
+      <button class="btn pri" id="j-connect" style="margin-top:12px">Conectar</button>
+    </div>
+    <div id="j-step-pos" class="hidden">
+      <p class="status" id="j-status"><span class="dot"></span>Conectando…</p>
+      <h2 id="j-scen-name">¿Dónde está este celular?</h2>
+      <div id="j-pos"></div>
+      <p class="help">Tip: poné el celular parado, apoyado contra algo, con la pantalla hacia el centro.</p>
+    </div>
+    <button class="btn ghost" data-go="home" style="margin-top:22px">← Volver</button>
+  </div>
+</section>
+
+<!-- ============ SOLO: configuración ============ -->
+<section id="solo" class="screen">
+  <div class="wrap">
+    <h1>🔲 Una sola pantalla</h1>
+    <p class="sub">Poné el celular parado detrás tuyo (del que pasa), mirando hacia él. La pantalla se divide en tres: <b>izquierda</b>, <b>girá</b> (arriba al medio) y <b>derecha</b>.</p>
+    <h2>Nivel</h2>
+    <div class="chips" id="s-level"></div>
+    <p class="help" id="s-level-help"></p>
+    <h2>Ritmo</h2>
+    <div id="s-sliders"></div>
+    <div id="s-toggles"></div>
+    <button class="btn pri" id="s-start" style="margin-top:16px">▶ Empezar</button>
+    <p class="help">Tocá la pantalla para pausar.</p>
+    <button class="btn ghost" data-go="home" style="margin-top:22px">← Volver</button>
+  </div>
+</section>
+
+<!-- ============ PANTALLA DE SEÑALES ============ -->
+<div id="display"></div>
+<div id="dispbar" class="hidden"><span id="d-status"><span class="dot"></span></span><button id="d-menu">⚙</button></div>
+<div id="paused">
+  <div class="info" id="p-title">En pausa</div>
+  <button class="btn pri" id="p-resume">▶ Seguir</button>
+  <button class="btn" id="p-exit" style="text-align:center">Salir</button>
+</div>
+
+<video id="nosleep" playsinline muted loop src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMvbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAll0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHRbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABfG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATxzdGJsAAAAvHN0c2QAAAAAAAAAAQAAAKxhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMmF2Y0MBZAAK/+EAF2dkAAqs2V7ARAAAAwAEAAADAAg8SJZYAQAEaO+8sP34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAALdAAAC3QAAAAYc3R0cwAAAAAAAAABAAAAAgAAQAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAAtEAAAAMAAAAFHN0Y28AAAAAAAAAAQAAA18AAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAAC5W1kYXQAAAK3BgX//7PcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MSBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgzOjB4MyBtZT1oZXggc3VibWU9MiBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MCA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgc3RpdGNoYWJsZT0xIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTEga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD0xMCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAASZYiEABn/7H/CVX/RApEebX/xAAAACEGaIRiDH/7w"></video>
+
+<script>
+"use strict";
+/* =========================================================
+   Datos
+   ========================================================= */
+const C = { go:'#00c853', stop:'#d50000' };
+const NAMED = [
+  { n:'Rojo',     c:'#e53935', f:'#fff' },
+  { n:'Azul',     c:'#1e66f5', f:'#fff' },
+  { n:'Amarillo', c:'#ffd600', f:'#000' },
+  { n:'Violeta',  c:'#8e24aa', f:'#fff' },
+  { n:'Naranja',  c:'#ff6d00', f:'#000' },
+  { n:'Blanco',   c:'#ffffff', f:'#000' },
+];
+
+// x/y en un mapa de 0-100 (arriba = arco rival / hacia donde ataca).
+// opp: hacia dónde escapar si la presión viene de esa pantalla ('volver' = devolver de primera).
+const SCENARIOS = {
+  rombo: {
+    name:'Rombo', passer:{x:24,y:76}, boy:{x:50,y:50},
+    help:'Él en el medio, una pantalla en cada punta. Vos le pasás desde afuera, entre dos pantallas. Variá desde dónde pasás.',
+    pos:[ {id:'n',label:'Arriba',x:50,y:10,opp:'s'}, {id:'e',label:'Derecha',x:90,y:50,opp:'o'},
+          {id:'s',label:'Abajo',x:50,y:90,opp:'n'},  {id:'o',label:'Izquierda',x:10,y:50,opp:'e'} ] },
+  cuadrado: {
+    name:'Cuadrado', passer:{x:50,y:97}, boy:{x:50,y:48},
+    help:'Una pantalla en cada esquina. Vos pasás desde un lado; él recibe en el medio y sale hacia la esquina que marque.',
+    pos:[ {id:'ai',label:'Arriba izq.',x:10,y:10,opp:'bd'}, {id:'ad',label:'Arriba der.',x:90,y:10,opp:'bi'},
+          {id:'bd',label:'Abajo der.',x:90,y:82,opp:'ai'},  {id:'bi',label:'Abajo izq.',x:10,y:82,opp:'ad'} ] },
+  central: {
+    name:'Pase del central', passer:{x:50,y:92}, boy:{x:50,y:58},
+    help:'Vos sos el central. Él viene a pedirla de frente, de espaldas al arco rival, y según la señal controla abriéndose a una banda o girando hacia el arco. Si la presión viene del arco, la devuelve de primera.',
+    pos:[ {id:'arco',label:'Arco rival (girar)',x:50,y:8,opp:'volver'},
+          {id:'izq',label:'Banda izq.',x:9,y:40,opp:'der'}, {id:'der',label:'Banda der.',x:91,y:40,opp:'izq'} ] },
+  latDer: {
+    name:'Pase del lateral der.', passer:{x:93,y:84}, boy:{x:70,y:56},
+    help:'Vos sos el lateral derecho, pegado a la banda. Él baja a recibir y puede seguir por la banda, meterse adentro o cambiar de frente.',
+    pos:[ {id:'banda',label:'Por la banda',x:90,y:9,opp:'adentro'}, {id:'adentro',label:'Adentro',x:42,y:30,opp:'banda'},
+          {id:'cambio',label:'Cambio de frente',x:8,y:60,opp:'banda'} ] },
+  latIzq: {
+    name:'Pase del lateral izq.', passer:{x:7,y:84}, boy:{x:30,y:56},
+    help:'Vos sos el lateral izquierdo, pegado a la banda. Él baja a recibir y puede seguir por la banda, meterse adentro o cambiar de frente.',
+    pos:[ {id:'banda',label:'Por la banda',x:10,y:9,opp:'adentro'}, {id:'adentro',label:'Adentro',x:58,y:30,opp:'banda'},
+          {id:'cambio',label:'Cambio de frente',x:92,y:60,opp:'banda'} ] },
+};
+const SOLO = {
+  name:'Una sola pantalla', solo:true,
+  pos:[ {id:'izq',label:'Izquierda',glyph:'←',opp:'der'}, {id:'frente',label:'Girá',glyph:'↑',opp:'volver'}, {id:'der',label:'Derecha',glyph:'→',opp:'izq'} ],
+};
+
+const LEVELS = {
+  luz:       { name:'1 · Hacia la luz', min:1, help:'Se prende una pantalla en verde: controla orientado hacia ahí y sale.' },
+  verdeRojo: { name:'2 · Verde sí, rojo no', min:2, help:'Se prenden una verde y una o más rojas (✕). Tiene que distinguir: siempre hacia la verde.' },
+  toques:    { name:'3 · Toques', min:1, help:'La verde muestra un número. 1 = de primera hacia ahí · 2 = control orientado y pase · 3 = control, conducción y pase.' },
+  color:     { name:'4 · Color cantado', min:2, help:'Cada pantalla muestra un color distinto y el control canta uno en voz alta. Tiene que haber mirado todas antes de recibir para saber dónde está ese color.' },
+  presion:   { name:'5 · Presión', min:1, help:'Se prende una en rojo (!): de ahí viene el rival. Controla alejándose, hacia el lado contrario. Si el rojo está a su espalda (arco / girá), la devuelve de primera.' },
+  mezcla:    { name:'6 · Mezcla', min:1, help:'Cada pase es un nivel al azar entre 1, 2, 3 y 5. Tiene que leer qué le piden, no sólo dónde.' },
+};
+
+const DEFAULTS = { scen:'rombo', level:'luz', mode:'auto', interval:6, delay:500, dur:1500, cue:true, voice:true, stationBeep:false };
+
+/* =========================================================
+   Utilidades
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('rombo.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('rombo.' + k, JSON.stringify(v)); } catch {} },
+};
+const qs = new URLSearchParams(location.search);
+const LOCAL_NET = qs.get('red') === 'local';   // sólo para probar varias pestañas en la misma compu
+
+function show(id) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  window.scrollTo(0, 0);
+}
+
+/* ---------- sonido y voz ---------- */
+let actx = null;
+function unlockAudio() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource();
+    s.buffer = b; s.connect(actx.destination); s.start(0);
+  } catch {}
+  try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch {}
+}
+function beep(freq = 880, ms = 120, vol = 0.35) {
+  if (!actx) return;
+  try {
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + ms / 1000 + 0.03);
+  } catch {}
+}
+function say(text) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-AR'; u.rate = 1.15; u.volume = 1;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+
+/* ---------- que la pantalla no se apague ---------- */
+let wakeLock = null, wantAwake = false;
+async function keepAwake() {
+  wantAwake = true;
+  const v = $('#nosleep');
+  let ok = false;
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      ok = true;
+    }
+  } catch {}
+  if (!ok) { try { const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch {} }
+}
+document.addEventListener('visibilitychange', () => {
+  if (wantAwake && document.visibilityState === 'visible' && !wakeLock) keepAwake();
+});
+function goFullscreen() {
+  try { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch {}
+}
+function exitFullscreen() {
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+}
+
+/* =========================================================
+   Red: PeerJS (WebRTC) — o BroadcastChannel para pruebas locales
+   ========================================================= */
+const PREFIX = 'rombo-futbol-v1-';
+function loadPeer() {
+  return new Promise((res, rej) => {
+    if (window.Peer) return res();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = () => res(); s.onerror = () => rej(new Error('No se pudo cargar la librería de conexión. ¿Hay internet?'));
+    document.head.appendChild(s);
+  });
+}
+const newCode = () => String(1000 + rnd(9000));
+
+// h: { onReady(code), onConn(id, send), onMsg(id, msg), onClose(id), onError(text) }
+async function hostRoom(h) {
+  if (LOCAL_NET) return localHost(h);
+  await loadPeer();
+  let code = sessionStorage.getItem('rombo.code') || newCode(), tries = 0;
+  const start = () => {
+    const peer = new Peer(PREFIX + code);
+    peer.on('open', () => { sessionStorage.setItem('rombo.code', code); h.onReady(code); });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') {
+        peer.destroy(); tries++;
+        if (tries > 3) code = newCode();          // el código viejo sigue ocupado: uno nuevo
+        setTimeout(start, tries > 3 ? 0 : 1500);
+      } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') {
+        h.onError('Sin conexión con el servidor. Reintentando…');
+      } else if (e.type !== 'peer-unavailable') {
+        h.onError('Error de conexión: ' + e.type);
+      }
+    });
+    peer.on('disconnected', () => { setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch {} }, 1000); });
+    peer.on('connection', conn => {
+      conn.on('open', () => h.onConn(conn.connectionId, m => { try { conn.send(m); } catch {} }));
+      conn.on('data', d => h.onMsg(conn.connectionId, d));
+      conn.on('close', () => h.onClose(conn.connectionId));
+      conn.on('error', () => h.onClose(conn.connectionId));
+    });
+  };
+  start();
+}
+
+// h: { onOpen(send), onMsg(msg), onClose(), onStatus(text, ok) }
+async function joinRoom(code, h) {
+  if (LOCAL_NET) return localJoin(code, h);
+  await loadPeer();
+  const peer = new Peer();
+  let conn = null, retry = null, opened = false;
+  const schedule = (ms) => { clearTimeout(retry); retry = setTimeout(connect, ms); };
+  const connect = () => {
+    if (peer.destroyed || !peer.id) return;
+    if (conn) { try { conn.close(); } catch {} }
+    opened = false;
+    conn = peer.connect(PREFIX + code, { reliable: true });
+    const mine = conn;
+    mine.on('open', () => { if (mine !== conn) return; opened = true; h.onOpen(m => { try { mine.send(m); } catch {} }); });
+    mine.on('data', d => { if (mine === conn) h.onMsg(d); });
+    mine.on('close', () => { if (mine !== conn) return; h.onClose(); schedule(2000); });
+    mine.on('error', () => { if (mine !== conn) return; schedule(2000); });
+    setTimeout(() => { if (mine === conn && !opened) schedule(0); }, 8000);
+  };
+  peer.on('open', () => connect());
+  peer.on('error', e => {
+    if (e.type === 'peer-unavailable') { h.onStatus('Esperando al control (sala ' + code + ')…', false); schedule(2500); }
+    else h.onStatus('Problema de conexión (' + e.type + '). Reintentando…', false);
+  });
+  peer.on('disconnected', () => { setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch {} }, 1000); });
+}
+
+// --- transporte local para pruebas (varias pestañas del mismo navegador) ---
+function localHost(h) {
+  const code = qs.get('code') || newCode();
+  const bc = new BroadcastChannel('rombo-local-' + code);
+  const peers = new Set();
+  bc.onmessage = ({ data }) => {
+    if (data.to !== 'host') return;
+    if (data.k === 'hi') { peers.add(data.from); h.onConn(data.from, m => bc.postMessage({ to: data.from, k: 'msg', m })); bc.postMessage({ to: data.from, k: 'welcome' }); }
+    else if (data.k === 'msg') h.onMsg(data.from, data.m);
+    else if (data.k === 'bye') { peers.delete(data.from); h.onClose(data.from); }
+  };
+  setTimeout(() => h.onReady(code), 50);
+}
+function localJoin(code, h) {
+  const me = 'p' + Math.random().toString(36).slice(2, 8);
+  const bc = new BroadcastChannel('rombo-local-' + code);
+  bc.onmessage = ({ data }) => {
+    if (data.to !== me) return;
+    if (data.k === 'welcome') h.onOpen(m => bc.postMessage({ to: 'host', from: me, k: 'msg', m }));
+    else if (data.k === 'msg') h.onMsg(data.m);
+  };
+  bc.postMessage({ to: 'host', from: me, k: 'hi' });
+  addEventListener('pagehide', () => bc.postMessage({ to: 'host', from: me, k: 'bye' }));
+}
+
+/* =========================================================
+   Generación de señales
+   ========================================================= */
+function pickTarget(active, hist) {
+  let t;
+  for (let i = 0; i < 12; i++) {
+    t = pick(active);
+    const n = hist.length;
+    if (!(n >= 2 && hist[n - 1] === t.id && hist[n - 2] === t.id)) break;   // no más de 2 seguidas al mismo lado
+  }
+  return t;
+}
+function oppText(scen, p) {
+  if (p.opp === 'volver') return 'devolverla de primera';
+  const o = scen.pos.find(x => x.id === p.opp);
+  return o ? 'escapar hacia ' + o.label : 'alejarse';
+}
+function makeSignal(levelId, active, scen, hist) {
+  let lv = levelId;
+  if (lv === 'mezcla') lv = pick(['luz', 'verdeRojo', 'toques', 'presion'].filter(l => LEVELS[l].min <= active.length));
+  const target = pickTarget(active, hist);
+  const g = p => p.glyph || '';
+  const map = {}; let info = '', speak = null, big = null;
+  switch (lv) {
+    case 'luz':
+      map[target.id] = { bg: C.go, fg: '#000', txt: g(target) };
+      info = '→ ' + target.label;
+      break;
+    case 'verdeRojo': {
+      map[target.id] = { bg: C.go, fg: '#000', txt: g(target) };
+      const others = shuffle(active.filter(p => p !== target));
+      others.slice(0, 1 + rnd(others.length)).forEach(p => map[p.id] = { bg: C.stop, fg: '#fff', txt: '✕' });
+      info = '→ ' + target.label + ' (la verde)';
+      break;
+    }
+    case 'toques': {
+      const n = pick([1, 1, 2, 2, 2, 3]);
+      map[target.id] = { bg: C.go, fg: '#000', txt: String(n) };
+      info = '→ ' + target.label + ' · ' + n + (n > 1 ? ' toques' : ' toque');
+      break;
+    }
+    case 'color': {
+      const cols = shuffle(NAMED);
+      active.forEach((p, i) => map[p.id] = { bg: cols[i].c, fg: cols[i].f, txt: '' });
+      const c = cols[active.indexOf(target)];
+      speak = c.n; big = { bg: c.c, fg: c.f, txt: c.n.toUpperCase() };
+      info = '“' + c.n + '” → ' + target.label;
+      break;
+    }
+    case 'presion':
+      map[target.id] = { bg: C.stop, fg: '#fff', txt: '!' };
+      info = 'Rival desde ' + target.label + ' → ' + oppText(scen, target);
+      break;
+  }
+  if (levelId === 'mezcla') info = '[' + LEVELS[lv].name.split(' · ')[1] + '] ' + info;
+  return { lv, target, map, info, speak, big };
+}
+
+/* =========================================================
+   Motor de repeticiones (lo usan el control y el modo solo)
+   ========================================================= */
+class Engine {
+  // o: { settings(), scen(), active(), emit(sig, dur, rep), emitOff(), onInfo(text), onState() }
+  constructor(o) { this.o = o; this.timers = new Set(); this.running = false; this.rep = 0; this.hist = []; }
+  later(ms, f) { const id = setTimeout(() => { this.timers.delete(id); f(); }, ms); this.timers.add(id); }
+  clear() { this.timers.forEach(clearTimeout); this.timers.clear(); }
+  start() {
+    this.clear(); this.running = true; this.rep = 0; this.hist = [];
+    if (this.o.settings().mode === 'auto') this.later(800, () => this.cycle());
+    this.o.onState();
+  }
+  stop() { this.running = false; this.clear(); this.o.emitOff(); this.o.onState(); }
+  cycle() {
+    if (!this.running) return;
+    const s = this.o.settings();
+    const lead = s.cue ? 1000 : 0;
+    if (s.cue) {                                   // tic · tic · ¡piii! = "pasá ahora"
+      beep(660, 70); this.later(500, () => beep(660, 70)); this.later(1000, () => beep(1320, 260));
+    }
+    this.later(lead, () => this.pass());
+    const total = Math.max(s.interval * 1000, lead + s.delay + s.dur + 1200);
+    this.later(total, () => this.cycle());
+  }
+  pass() {
+    if (!this.running) return;
+    const s = this.o.settings(), active = this.o.active(), lv = LEVELS[s.level];
+    if (!active.length) { this.o.onInfo('No hay pantallas conectadas'); return; }
+    if (active.length < lv.min) { this.o.onInfo('Este nivel necesita al menos ' + lv.min + ' pantallas'); return; }
+    const sig = makeSignal(s.level, active, this.o.scen(), this.hist);
+    this.later(s.delay, () => {
+      if (!this.running) return;
+      this.rep++;
+      this.hist.push(sig.target.id); if (this.hist.length > 6) this.hist.shift();
+      if (sig.speak && s.voice) say(sig.speak);
+      this.o.emit(sig, s.dur, this.rep);
+    });
+  }
+}
+
+/* =========================================================
+   Pantalla de señales (estación o modo solo)
+   ========================================================= */
+const display = {
+  positions: [], offTimer: null,
+  build(positions, multi) {
+    this.positions = positions;
+    const d = $('#display');
+    d.innerHTML = '';
+    d.classList.toggle('multi', !!multi);
+    positions.forEach(p => {
+      const z = document.createElement('div');
+      z.className = 'zone'; z.dataset.id = p.id;
+      z.innerHTML = '<div class="z-txt"></div><div class="z-lbl"></div>';
+      z.querySelector('.z-lbl').textContent = p.label;
+      d.appendChild(z);
+    });
+  },
+  open() { $('#display').classList.add('on'); $('#dispbar').classList.remove('hidden'); },
+  close() { $('#display').classList.remove('on'); $('#dispbar').classList.add('hidden'); this.off(); },
+  render(map, dur) {
+    clearTimeout(this.offTimer);
+    $$('#display .zone').forEach(z => {
+      const s = map[z.dataset.id], t = z.querySelector('.z-txt');
+      z.classList.toggle('lit', !!s);
+      z.style.background = s ? s.bg : '#000';
+      z.style.color = s ? (s.fg || '#fff') : '#fff';
+      t.textContent = s ? (s.txt || '') : '';
+      t.classList.toggle('long', !!(s && s.txt && s.txt.length > 3));
+    });
+    if (dur) this.offTimer = setTimeout(() => this.off(), dur);
+  },
+  off() { clearTimeout(this.offTimer); this.render({}, 0); },
+};
+
+/* =========================================================
+   Controles de configuración compartidos
+   ========================================================= */
+function buildSliders(el, settings, save, onChange) {
+  const defs = [
+    { k:'interval', lbl:'Cada cuánto (auto)', min:3, max:15, step:1, fmt:v => v + ' s', autoOnly:true },
+    { k:'delay', lbl:'Demora de la señal', min:0, max:2000, step:100, fmt:v => (v / 1000).toFixed(1) + ' s' },
+    { k:'dur', lbl:'Cuánto dura la señal', min:300, max:4000, step:100, fmt:v => (v / 1000).toFixed(1) + ' s' },
+  ];
+  el.innerHTML = '';
+  defs.forEach(d => {
+    const w = document.createElement('div'); w.className = 'slider'; w.dataset.k = d.k;
+    w.innerHTML = `<label><span>${d.lbl}</span><b></b></label><input type="range" min="${d.min}" max="${d.max}" step="${d.step}">`;
+    const r = w.querySelector('input'), b = w.querySelector('b');
+    r.value = settings[d.k]; b.textContent = d.fmt(settings[d.k]);
+    r.oninput = () => { settings[d.k] = +r.value; b.textContent = d.fmt(+r.value); save(); onChange && onChange(); };
+    if (d.autoOnly) w.classList.add('auto-only');
+    el.appendChild(w);
+  });
+}
+function buildToggles(el, settings, save, list) {
+  el.innerHTML = '';
+  list.forEach(([k, lbl]) => {
+    const w = document.createElement('label'); w.className = 'toggle';
+    w.innerHTML = `<span>${lbl}</span><input type="checkbox">`;
+    const c = w.querySelector('input'); c.checked = !!settings[k];
+    c.onchange = () => { settings[k] = c.checked; save(); };
+    el.appendChild(w);
+  });
+}
+function buildLevelChips(el, helpEl, settings, save, onChange) {
+  el.innerHTML = '';
+  Object.entries(LEVELS).forEach(([id, l]) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.textContent = l.name; b.dataset.id = id;
+    b.onclick = () => { settings.level = id; save(); paint(); onChange && onChange(); };
+    el.appendChild(b);
+  });
+  const paint = () => {
+    $$('#' + el.id + ' .chip').forEach(b => b.classList.toggle('sel', b.dataset.id === settings.level));
+    helpEl.textContent = LEVELS[settings.level].help;
+  };
+  paint();
+}
+
+/* =========================================================
+   CONTROL
+   ========================================================= */
+const ctrl = {
+  s: Object.assign({}, DEFAULTS, store.get('ctrl', {})),
+  conns: new Map(),    // id -> { send, pos }
+  lit: {}, litTimer: null, engine: null, started: false, code: null,
+  save() { store.set('ctrl', this.s); },
+  scen() { return SCENARIOS[this.s.scen] || SCENARIOS.rombo; },
+  counts() { const c = {}; this.conns.forEach(v => { if (v.pos) c[v.pos] = (c[v.pos] || 0) + 1; }); return c; },
+  active() { const c = this.counts(); return this.scen().pos.filter(p => c[p.id]); },
+  broadcast(m) { this.conns.forEach(v => v.send(m)); },
+  cfgMsg() { const sc = this.scen(); return { t:'cfg', scen:{ id:this.s.scen, name:sc.name, pos:sc.pos.map(p => ({ id:p.id, label:p.label })) }, counts:this.counts() }; },
+  pushCfg() { this.broadcast(this.cfgMsg()); this.paintMap(); this.paintStatus(); },
+
+  init() {
+    if (this.started) return; this.started = true;
+    // escenarios
+    const sc = $('#c-scen');
+    Object.entries(SCENARIOS).forEach(([id, s]) => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = s.name; b.dataset.id = id;
+      b.onclick = () => { this.s.scen = id; this.save(); this.paintScen(); this.pushCfg(); };
+      sc.appendChild(b);
+    });
+    buildLevelChips($('#c-level'), $('#c-level-help'), this.s, () => this.save());
+    $$('#c-mode .chip').forEach(b => b.onclick = () => { this.s.mode = b.dataset.mode; this.save(); this.paintMode(); if (this.engine.running) this.engine.start(); });
+    buildSliders($('#c-sliders'), this.s, () => this.save());
+    buildToggles($('#c-toggles'), this.s, () => this.save(), [
+      ['cue', 'Pitido para avisarte cuándo pasar (auto)'],
+      ['voice', 'Cantar el color en voz alta (nivel 4)'],
+      ['stationBeep', 'Pitido en las pantallas cuando se prenden'],
+    ]);
+    this.paintScen(); this.paintMode();
+
+    this.engine = new Engine({
+      settings: () => this.s, scen: () => this.scen(), active: () => this.active(),
+      emit: (sig, dur, rep) => {
+        this.broadcast({ t:'show', rep, map:sig.map, dur, beep:this.s.stationBeep });
+        this.setLit(sig.map, dur);
+        $('#c-info').textContent = sig.info;
+        const bg = $('#c-big');
+        if (sig.big) { bg.style.background = sig.big.bg; bg.style.color = sig.big.fg; bg.textContent = sig.big.txt; bg.classList.add('on'); setTimeout(() => bg.classList.remove('on'), Math.max(dur, 1500)); }
+        $('#c-count').textContent = rep + (rep === 1 ? ' pase' : ' pases');
+      },
+      emitOff: () => { this.broadcast({ t:'off' }); this.setLit({}, 0); },
+      onInfo: t => { $('#c-info').textContent = t; },
+      onState: () => this.paintRun(),
+    });
+
+    $('#c-start').onclick = () => {
+      unlockAudio(); keepAwake();
+      if (this.engine.running) this.engine.stop(); else { $('#c-info').textContent = ''; this.engine.start(); $('.live').scrollIntoView({ behavior:'smooth', block:'start' }); }
+    };
+    $('#c-pass').onclick = () => this.engine.pass();
+    // Un control remoto Bluetooth (de los de selfie) suele mandar Enter / Espacio / Volumen
+    addEventListener('keydown', e => {
+      if (!$('#ctrl').classList.contains('on') || !this.engine.running || this.s.mode !== 'manual') return;
+      if (['Enter', ' ', 'AudioVolumeUp', 'AudioVolumeDown', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.key)) { e.preventDefault(); this.engine.pass(); }
+    });
+    $('#c-test').onclick = () => this.testStations();
+
+    hostRoom({
+      onReady: code => {
+        this.code = code;
+        $('#c-code').textContent = code;
+        const url = location.origin + location.pathname + '?sala=' + code + (LOCAL_NET ? '&red=local' : '');
+        $('#c-link').textContent = url.replace(/^https?:\/\//, '');
+        this.paintStatus();
+      },
+      onConn: (id, send) => { this.conns.set(id, { send, pos:null }); send(this.cfgMsg()); this.paintStatus(); },
+      onMsg: (id, m) => {
+        const c = this.conns.get(id); if (!c || !m) return;
+        if (m.t === 'pos' || m.t === 'hello') { c.pos = this.scen().pos.some(p => p.id === m.pos) ? m.pos : null; this.pushCfg(); }
+      },
+      onClose: id => { if (this.conns.delete(id)) this.pushCfg(); },
+      onError: t => { $('#c-status').innerHTML = '<span class="dot bad"></span>' + t; },
+    }).catch(e => { $('#c-status').innerHTML = '<span class="dot bad"></span>' + e.message; });
+    setInterval(() => this.broadcast({ t:'ping' }), 3000);
+  },
+
+  setLit(map, dur) {
+    clearTimeout(this.litTimer); this.lit = map; this.paintMap();
+    if (dur) this.litTimer = setTimeout(() => { this.lit = {}; this.paintMap(); }, dur);
+  },
+  testStations() {
+    unlockAudio();
+    const list = this.active();
+    if (!list.length) { $('#c-info').textContent = 'No hay pantallas conectadas'; return; }
+    list.forEach((p, i) => setTimeout(() => {
+      const map = { [p.id]: { bg:'#ffffff', fg:'#000', txt:p.label } };
+      this.broadcast({ t:'show', rep:0, map, dur:1300, beep:false }); this.setLit(map, 1300);
+    }, i * 1600));
+  },
+  paintScen() {
+    $$('#c-scen .chip').forEach(b => b.classList.toggle('sel', b.dataset.id === this.s.scen));
+    $('#c-scen-help').textContent = this.scen().help;
+    this.paintMap();
+  },
+  paintMode() {
+    $$('#c-mode .chip').forEach(b => b.classList.toggle('sel', b.dataset.mode === this.s.mode));
+    $('#c-mode-help').textContent = this.s.mode === 'auto'
+      ? 'Suena tic · tic · ¡piii!: en el ¡piii! le pasás. La señal sale después de la demora que elijas, mientras la pelota viaja.'
+      : 'Tocá ¡PASÉ! (o un control remoto Bluetooth de selfie) en el momento en que le pasás. La señal sale después de la demora.';
+    $$('#c-sliders .auto-only').forEach(w => w.classList.toggle('hidden', this.s.mode !== 'auto'));
+    this.paintRun();
+  },
+  paintRun() {
+    if (!this.engine) return;
+    const r = this.engine.running;
+    $('#c-start').textContent = r ? '■ Parar' : '▶ Empezar';
+    $('#c-start').className = 'btn ' + (r ? 'stop' : 'pri');
+    $('#c-pass').classList.toggle('hidden', !(r && this.s.mode === 'manual'));
+  },
+  paintStatus() {
+    const n = this.conns.size, a = this.active().length;
+    const dot = n ? 'ok' : '';
+    let t = n ? `${n} pantalla${n > 1 ? 's' : ''} conectada${n > 1 ? 's' : ''}` : 'Esperando pantallas…';
+    if (n && a < n) t += ` (${n - a} sin ubicar)`;
+    $('#c-status').innerHTML = `<span class="dot ${dot}"></span>${t}`;
+  },
+  paintMap() {
+    const sc = this.scen(), c = this.counts(), svg = $('#c-map');
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[ch]));
+    let h = '<rect x="2" y="2" width="96" height="96" rx="3" fill="none" stroke="#2f6b44" stroke-width=".6" stroke-dasharray="2 2"/>';
+    if (sc.pos.some(p => p.id === 'arco')) h += '<rect x="38" y="0" width="24" height="3" fill="#fff" opacity=".5"/>';
+    h += `<line x1="${sc.passer.x}" y1="${sc.passer.y}" x2="${sc.boy.x}" y2="${sc.boy.y}" stroke="#fff" stroke-opacity=".35" stroke-width=".7" stroke-dasharray="1.5 1.5"/>`;
+    sc.pos.forEach(p => {
+      const l = this.lit[p.id], n = c[p.id] || 0;
+      const fill = l ? l.bg : (n ? '#e9edf2' : '#2b3138');
+      const stroke = n ? '#fff' : '#566070';
+      h += `<rect x="${p.x - 4}" y="${p.y - 6}" width="8" height="12" rx="1.6" fill="${fill}" stroke="${stroke}" stroke-width=".6"/>`;
+      if (n > 1) h += `<text x="${p.x + 5}" y="${p.y - 4}" font-size="4" fill="#fff">×${n}</text>`;
+      const ly = p.y > 80 ? p.y - 8.5 : p.y + 10.5;
+      const anchor = p.x < 20 ? 'start' : p.x > 80 ? 'end' : 'middle';
+      const lx = p.x < 20 ? p.x - 4 : p.x > 80 ? p.x + 4 : p.x;
+      h += `<text x="${lx}" y="${ly}" font-size="3.6" fill="${n ? '#fff' : '#8b94a3'}" text-anchor="${anchor}">${esc(p.label)}</text>`;
+    });
+    h += `<circle cx="${sc.boy.x}" cy="${sc.boy.y}" r="3.4" fill="${C.go}" stroke="#000" stroke-width=".4"/><text x="${sc.boy.x}" y="${sc.boy.y + 8}" font-size="3.6" fill="#cfe" text-anchor="middle">él</text>`;
+    h += `<circle cx="${sc.passer.x}" cy="${sc.passer.y}" r="3.4" fill="${'#4da3ff'}" stroke="#000" stroke-width=".4"/><text x="${sc.passer.x}" y="${sc.passer.y - 5}" font-size="3.6" fill="#cde" text-anchor="middle">vos</text>`;
+    svg.innerHTML = h;
+  },
+};
+
+/* =========================================================
+   PANTALLA (estación)
+   ========================================================= */
+const station = {
+  send: null, scen: null, pos: null, lastMsg: 0, code: null, connected: false,
+  start(code) {
+    this.code = code;
+    $('#j-step-code').classList.add('hidden'); $('#j-step-pos').classList.remove('hidden');
+    this.status('Conectando a la sala ' + code + '…', false);
+    joinRoom(code, {
+      onOpen: send => {
+        this.send = send; this.connected = true;
+        this.status('Conectado a la sala ' + code, true);
+        const saved = store.get('pos.' + code, null) || store.get('pos', null);
+        send({ t:'hello', pos: this.pos || saved });
+      },
+      onMsg: m => this.onMsg(m),
+      onClose: () => { this.connected = false; this.status('Se cortó. Reconectando…', false); },
+      onStatus: (t, ok) => this.status(t, ok),
+    }).catch(e => this.status(e.message, false));
+    setInterval(() => {
+      const ok = this.connected && Date.now() - this.lastMsg < 8000;
+      $('#d-status').innerHTML = `<span class="dot ${ok ? 'ok' : 'bad'}"></span>`;
+    }, 1000);
+  },
+  status(t, ok) {
+    $('#j-status').innerHTML = `<span class="dot ${ok ? 'ok' : 'bad'}"></span>` + t;
+    $('#d-status').innerHTML = `<span class="dot ${ok ? 'ok' : 'bad'}"></span>`;
+  },
+  onMsg(m) {
+    if (!m) return;
+    this.lastMsg = Date.now();
+    if (m.t === 'cfg') {
+      const changed = !this.scen || this.scen.id !== m.scen.id;
+      this.scen = m.scen;
+      const saved = this.pos || store.get('pos', null);
+      const valid = m.scen.pos.some(p => p.id === saved);
+      if (changed || !valid) {
+        if (valid) this.choose(saved, true);
+        else { this.pos = null; this.pickPosition(m.counts); }
+      } else if (!this.pos) this.pickPosition(m.counts);
+    } else if (m.t === 'show') {
+      if (!this.pos) return;
+      const mine = m.map[this.pos];
+      display.render(mine ? { [this.pos]: mine } : {}, m.dur);
+      if (mine && m.beep) beep(1000, 120);
+    } else if (m.t === 'off') display.off();
+  },
+  pickPosition(counts) {
+    display.close(); exitFullscreen();
+    $('#j-scen-name').textContent = (this.scen ? this.scen.name + ': ' : '') + '¿dónde está este celular?';
+    const el = $('#j-pos'); el.innerHTML = '';
+    (this.scen ? this.scen.pos : []).forEach(p => {
+      const b = document.createElement('button'); b.className = 'btn';
+      const n = (counts && counts[p.id]) || 0;
+      b.innerHTML = p.label + (n ? `<small>Ya hay ${n} acá</small>` : '');
+      b.onclick = () => { unlockAudio(); keepAwake(); goFullscreen(); this.choose(p.id, false); };
+      el.appendChild(b);
+    });
+  },
+  choose(id, silent) {
+    this.pos = id; store.set('pos', id);
+    const p = this.scen.pos.find(x => x.id === id);
+    display.build([p], false); display.open();
+    if (this.send) this.send({ t:'pos', pos:id });
+    if (!silent) display.render({ [id]: { bg:'#fff', fg:'#000', txt:p.label } }, 1200);
+  },
+};
+
+/* =========================================================
+   MODO SOLO
+   ========================================================= */
+const solo = {
+  s: Object.assign({}, DEFAULTS, { delay:400, dur:1500 }, store.get('solo', {}), { mode:'auto' }),
+  engine: null, inited: false,
+  save() { store.set('solo', this.s); },
+  init() {
+    if (this.inited) return; this.inited = true;
+    buildLevelChips($('#s-level'), $('#s-level-help'), this.s, () => this.save());
+    buildSliders($('#s-sliders'), this.s, () => this.save());
+    buildToggles($('#s-toggles'), this.s, () => this.save(), [
+      ['cue', 'Pitido para avisarte cuándo pasar'],
+      ['voice', 'Cantar el color en voz alta (nivel 4)'],
+    ]);
+    this.engine = new Engine({
+      settings: () => this.s, scen: () => SOLO, active: () => SOLO.pos,
+      emit: (sig, dur) => display.render(sig.map, dur),
+      emitOff: () => display.off(), onInfo: () => {}, onState: () => {},
+    });
+    $('#s-start').onclick = () => this.run();
+  },
+  run() {
+    unlockAudio(); keepAwake(); goFullscreen();
+    display.build(SOLO.pos, true); display.open();
+    $('#d-status').innerHTML = '';
+    this.engine.start();
+  },
+};
+
+/* =========================================================
+   Pausa / menú de la pantalla de señales
+   ========================================================= */
+let mode = null;  // 'station' | 'solo'
+function openPause() {
+  if (mode === 'solo') { solo.engine.stop(); $('#p-title').textContent = 'En pausa'; $('#p-resume').classList.remove('hidden'); }
+  else { $('#p-title').textContent = 'Pantalla: ' + (station.scen && station.pos ? station.scen.pos.find(p => p.id === station.pos).label : ''); $('#p-resume').classList.remove('hidden'); $('#p-resume').textContent = '▶ Seguir'; }
+  $('#p-exit').textContent = mode === 'solo' ? 'Salir' : 'Cambiar de lugar';
+  $('#paused').classList.add('on');
+}
+$('#display').addEventListener('click', () => { if (mode === 'solo') openPause(); });
+$('#d-menu').addEventListener('click', e => { e.stopPropagation(); openPause(); });
+$('#p-resume').onclick = () => { $('#paused').classList.remove('on'); if (mode === 'solo') solo.run(); else keepAwake(); };
+$('#p-exit').onclick = () => {
+  $('#paused').classList.remove('on');
+  if (mode === 'solo') { display.close(); exitFullscreen(); show('solo'); }
+  else { station.pos = null; store.set('pos', null); station.pickPosition(); if (station.send) station.send({ t:'pos', pos:null }); }
+};
+
+/* =========================================================
+   Navegación
+   ========================================================= */
+function go(where) {
+  if (where === 'ctrl') { mode = 'ctrl'; show('ctrl'); ctrl.init(); }
+  else if (where === 'join') { mode = 'station'; show('join'); setTimeout(() => $('#j-code').focus(), 50); }
+  else if (where === 'solo') { mode = 'solo'; show('solo'); solo.init(); }
+  else { if (ctrl.engine && ctrl.engine.running) ctrl.engine.stop(); show('home'); }
+}
+$$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+$('#j-connect').onclick = () => {
+  const code = $('#j-code').value.replace(/\D/g, '');
+  if (code.length !== 4) { $('#j-code').focus(); return; }
+  unlockAudio(); station.start(code);
+};
+$('#j-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('#j-connect').click(); });
+
+const sala = (qs.get('sala') || '').replace(/\D/g, '');
+if (sala.length === 4) { mode = 'station'; show('join'); station.start(sala); }
+else if (qs.get('modo') === 'control') go('ctrl');
+else if (qs.get('modo') === 'solo') go('solo');
+else show('home');
+</script>
+</body>
+</html>
