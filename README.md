@@ -47,3 +47,13 @@ Sin conexión: un solo celular detrás de quien pasa, dividido en **izquierda / 
 - En iPhone, el pitido no suena con el interruptor de silencio activado.
 - Agregarla a la pantalla de inicio la abre a pantalla completa.
 - Para probar en una compu con varias pestañas: `?modo=control&red=local&code=1234` y `?sala=1234&red=local`.
+
+## 🚀 Velocímetro de tiro
+`velocimetro.html` (también desde el inicio). El celular escucha con el micrófono el golpe del pie y el de la pared, y con la distancia calcula los km/h. Guarda récord, mejor del día e historial.
+
+1. Pelota quieta frente a la pared; medí la distancia y cargala.
+2. Celular en el piso al lado de la pelota (o en el medio) y elegí la opción.
+3. Ajustá la sensibilidad para que los golpes pasen la línea amarilla y hablar no.
+4. “No vale el último” borra un tiro con mala técnica.
+
+Mide la velocidad promedio pie → pared. Con 4–6 m anda bien.

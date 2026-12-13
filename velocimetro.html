@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+<title>Velocímetro de tiro</title>
+<style>
+  :root { --go:#00c853; --stop:#d50000; --bg:#0d0f12; --card:#181b20; --line:#2a2f37; --txt:#eef1f5; --mut:#8b94a3; --acc:#4da3ff; --gold:#ffd600; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--txt); font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  body { transition:background .25s; }
+  body.flash { background:#0b3d1d; }
+  .wrap { max-width:560px; margin:0 auto; padding:16px 16px 40px; }
+  a.back { color:var(--acc); text-decoration:none; font-size:15px; }
+  h1 { font-size:24px; margin:10px 0 2px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:22px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .speed { text-align:center; }
+  .speed .n { font-size:110px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+  .speed .u { font-size:20px; color:var(--mut); }
+  .speed .badge { display:inline-block; margin-top:8px; padding:6px 12px; border-radius:999px; background:var(--gold); color:#000; font-weight:800; font-size:15px; visibility:hidden; }
+  .speed .badge.on { visibility:visible; }
+  .state { text-align:center; font-size:18px; font-weight:600; margin-top:10px; min-height:24px; }
+  .state.armed { color:var(--go); } .state.flying { color:var(--gold); } .state.err { color:#ff6b6b; }
+  .recs { display:flex; gap:10px; margin-top:12px; }
+  .recs > div { flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; text-align:center; }
+  .recs b { display:block; font-size:28px; font-variant-numeric:tabular-nums; }
+  .recs span { font-size:12px; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; }
+  .meter { position:relative; height:16px; border-radius:8px; background:#22262d; overflow:hidden; margin-top:6px; }
+  .meter .lvl { position:absolute; left:0; top:0; bottom:0; width:0; background:var(--acc); }
+  .meter .thr { position:absolute; top:-2px; bottom:-2px; width:3px; background:var(--gold); }
+  .btn { display:block; width:100%; padding:15px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:17px; font-weight:600; cursor:pointer; margin-top:10px; text-align:center; }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:#001; }
+  .btn.stop { background:var(--stop); border-color:var(--stop); color:#fff; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  .slider { margin:12px 0; }
+  .slider label { display:flex; justify-content:space-between; font-size:15px; margin-bottom:6px; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { padding:10px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:15px; cursor:pointer; }
+  .chip.sel { background:var(--acc); color:#001; border-color:var(--acc); font-weight:600; }
+  .help { color:var(--mut); font-size:14px; line-height:1.45; margin:8px 2px 0; }
+  ol.help { padding-left:20px; } ol.help li { margin-bottom:6px; }
+  .hist { list-style:none; padding:0; margin:0; }
+  .hist li { display:flex; justify-content:space-between; padding:9px 4px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .hist li.best b { color:var(--gold); }
+  .hist .t { color:var(--mut); font-size:13px; }
+  #nosleep { position:fixed; width:1px; height:1px; opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">← Rombo</a>
+  <h1>🚀 Velocímetro de tiro</h1>
+
+  <div class="card speed" style="margin-top:12px">
+    <div><span class="n" id="v">--</span> <span class="u">km/h</span></div>
+    <div class="badge" id="badge">¡NUEVO RÉCORD!</div>
+    <div class="state" id="state">Tocá Empezar para activar el micrófono</div>
+  </div>
+  <div class="recs">
+    <div><span>Récord</span><b id="rec">--</b></div>
+    <div><span>Mejor de hoy</span><b id="today">--</b></div>
+    <div><span>Tiros hoy</span><b id="count">0</b></div>
+  </div>
+
+  <button class="btn pri" id="start">🎤 Empezar</button>
+  <div class="row">
+    <button class="btn" id="undo">✕ No vale el último</button>
+    <button class="btn" id="rearm">↺ Rearmar</button>
+  </div>
+
+  <h2>Nivel del micrófono</h2>
+  <div class="meter"><div class="lvl" id="lvl"></div><div class="thr" id="thr"></div></div>
+  <p class="help">El golpe del pie y el de la pared tienen que pasar la línea amarilla. Hablar o caminar no. Si no detecta los golpes, subí la sensibilidad; si se dispara solo, bajala.</p>
+  <div class="slider">
+    <label><span>Sensibilidad</span><b id="sensv"></b></label>
+    <input type="range" id="sens" min="1" max="20" step="1">
+  </div>
+
+  <h2>Configuración</h2>
+  <div class="slider">
+    <label><span>Distancia de la pelota a la pared</span><b id="distv"></b></label>
+    <input type="range" id="dist" min="2" max="20" step="0.5">
+  </div>
+  <div class="chips" id="place">
+    <button class="chip" data-p="kicker">Celular al lado del que patea</button>
+    <button class="chip" data-p="middle">Celular en el medio</button>
+  </div>
+
+  <h2>Últimos tiros</h2>
+  <ul class="hist" id="hist"></ul>
+
+  <h2>Cómo se usa</h2>
+  <ol class="help">
+    <li>Pelota quieta frente a una pared. Medí la distancia de la pelota a la pared y cargala arriba.</li>
+    <li>Dejá el celular en el piso al lado de la pelota (a un costado, que no lo pise), o justo en el medio entre la pelota y la pared, y elegí cuál.</li>
+    <li>Tocá Empezar y aceptá el micrófono. Cuando dice <b>Listo</b>, patea. El celular escucha el golpe del pie y el de la pared y calcula la velocidad.</li>
+    <li>Silencio entre tiros: un grito o un aplauso justo antes de patear arruina la medición.</li>
+  </ol>
+  <p class="help">Mide la velocidad promedio entre el pie y la pared (la pelota va frenando, así que el valor es algo menor que la velocidad de salida). Con 4–6 metros de distancia anda bien. Si la pelota no le pega a la pared, el tiro se descarta solo.</p>
+  <p class="help"><b>Juego:</b> si la técnica sale mal (pie de apoyo atrás, no sigue con la pierna, no se queda firme), tocá “No vale el último”, aunque haya salido fuerte.</p>
+  <button class="btn" id="reset" style="margin-top:24px">Borrar récord e historial</button>
+</div>
+
+<video id="nosleep" playsinline muted loop src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMvbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAll0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHRbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABfG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATxzdGJsAAAAvHN0c2QAAAAAAAAAAQAAAKxhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMmF2Y0MBZAAK/+EAF2dkAAqs2V7ARAAAAwAEAAADAAg8SJZYAQAEaO+8sP34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAALdAAAC3QAAAAYc3R0cwAAAAAAAAABAAAAAgAAQAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAAtEAAAAMAAAAFHN0Y28AAAAAAAAAAQAAA18AAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAAC5W1kYXQAAAK3BgX//7PcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MSBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgzOjB4MyBtZT1oZXggc3VibWU9MiBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MCA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgc3RpdGNoYWJsZT0xIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTEga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD0xMCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAASZYiEABn/7H/CVX/RApEebX/xAAAACEGaIRiDH/7w"></video>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('velo.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('velo.' + k, JSON.stringify(v)); } catch {} },
+};
+const S = Object.assign({ dist:5, place:'kicker', sens:10 }, store.get('settings', {}));
+const saveS = () => store.set('settings', S);
+let shots = store.get('shots', []);          // [{kmh, ts}]
+let record = store.get('record', null);
+const SOUND = 343;                            // m/s
+const MIN_GAP = 0.08, MAX_GAP = 3.0, COOLDOWN = 1.4;   // segundos
+
+/* ---------- UI de configuración ---------- */
+const thrFromSens = s => 0.9 * Math.pow(0.82, s);    // sens 1 → 0.74 … sens 20 → 0.017 (amplitud)
+function paintSettings() {
+  $('#dist').value = S.dist; $('#distv').textContent = S.dist.toFixed(1) + ' m';
+  $('#sens').value = S.sens; $('#sensv').textContent = S.sens;
+  document.querySelectorAll('#place .chip').forEach(b => b.classList.toggle('sel', b.dataset.p === S.place));
+  $('#thr').style.left = Math.min(100, levelPct(thrFromSens(S.sens))) + '%';
+}
+$('#dist').oninput = e => { S.dist = +e.target.value; saveS(); paintSettings(); };
+$('#sens').oninput = e => { S.sens = +e.target.value; saveS(); paintSettings(); };
+document.querySelectorAll('#place .chip').forEach(b => b.onclick = () => { S.place = b.dataset.p; saveS(); paintSettings(); });
+// medidor en escala logarítmica (dB) para que se vea algo con sonidos chicos
+function levelPct(a) { const db = 20 * Math.log10(Math.max(a, 1e-4)); return Math.max(0, Math.min(100, (db + 50) / 50 * 100)); }
+
+/* ---------- historial ---------- */
+const todayKey = () => new Date().toDateString();
+function paintStats() {
+  const today = shots.filter(s => new Date(s.ts).toDateString() === todayKey());
+  $('#rec').textContent = record ? Math.round(record) : '--';
+  $('#today').textContent = today.length ? Math.round(Math.max(...today.map(s => s.kmh))) : '--';
+  $('#count').textContent = today.length;
+  const best = today.length ? Math.max(...today.map(s => s.kmh)) : null;
+  $('#hist').innerHTML = shots.slice(-12).reverse().map(s => {
+    const t = new Date(s.ts).toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' });
+    return `<li class="${s.kmh === best ? 'best' : ''}"><span class="t">${t}</span><b>${s.kmh.toFixed(1)} km/h</b></li>`;
+  }).join('') || '<li><span class="t">Todavía no hay tiros</span></li>';
+}
+function addShot(kmh) {
+  shots.push({ kmh, ts: Date.now() }); if (shots.length > 200) shots = shots.slice(-200);
+  store.set('shots', shots);
+  const isRec = record == null || kmh > record;
+  if (isRec) { record = kmh; store.set('record', record); }
+  $('#v').textContent = Math.round(kmh);
+  $('#badge').classList.toggle('on', isRec && shots.length > 1);
+  if (isRec) { document.body.classList.add('flash'); setTimeout(() => document.body.classList.remove('flash'), 900); }
+  paintStats();
+}
+function recomputeRecord() { record = shots.length ? Math.max(...shots.map(s => s.kmh)) : null; store.set('record', record); }
+$('#undo').onclick = () => {
+  if (!shots.length) return;
+  shots.pop(); store.set('shots', shots); recomputeRecord();
+  $('#v').textContent = '--'; $('#badge').classList.remove('on'); paintStats();
+};
+$('#reset').onclick = () => {
+  if (!confirm('¿Borrar el récord y todos los tiros guardados?')) return;
+  shots = []; record = null; store.set('shots', shots); store.set('record', null);
+  $('#v').textContent = '--'; paintStats();
+};
+
+/* ---------- detección de golpes ---------- */
+let actx = null, stream = null, proc = null, total = 0, bg = 0.003, peak = 0;
+let state = 'idle', t1 = 0, lockUntil = 0, events = [];
+function setState(s, text, cls) { state = s; events.push({ type:'state', text, cls }); }
+
+function onAudio(x, sr) {
+  const thr0 = thrFromSens(S.sens);
+  for (let i = 0; i < x.length; i++) {
+    const a = Math.abs(x[i]), t = (total + i) / sr;
+    if (a > peak) peak = a;
+    if (state === 'armed' || state === 'cooldown') bg = bg * 0.9998 + a * 0.0002;   // ruido de fondo
+    const thr = Math.max(thr0, bg * 8);
+    if (state === 'flying' && t - t1 > MAX_GAP) setState('armed', 'No se escuchó la pared. Listo: pateá', 'err');
+    if (state === 'cooldown' && t > lockUntil) setState('armed', 'Listo: pateá', 'armed');
+    if (a <= thr || t < lockUntil) continue;
+    if (state === 'armed') { t1 = t; lockUntil = t + MIN_GAP; setState('flying', 'Pelota en viaje…', 'flying'); }
+    else if (state === 'flying') {
+      let dt = t - t1;
+      if (S.place === 'kicker') dt -= S.dist / SOUND;     // el sonido de la pared tarda en volver al celular
+      const kmh = dt > 0 ? S.dist / dt * 3.6 : Infinity;
+      lockUntil = t + COOLDOWN;
+      if (kmh > 160 || kmh < 3) { setState('cooldown', 'Medición rara, no se guardó', 'err'); }
+      else { events.push({ type:'shot', kmh }); setState('cooldown', 'Esperá…', ''); }
+    }
+  }
+  total += x.length;
+}
+
+async function start() {
+  if (actx) { stop(); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+  } catch (e) {
+    $('#state').textContent = 'No se pudo usar el micrófono: ' + (e.message || e.name); $('#state').className = 'state err'; return;
+  }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') await actx.resume();
+  const src = actx.createMediaStreamSource(stream);
+  proc = actx.createScriptProcessor(1024, 1, 1);
+  proc.onaudioprocess = e => onAudio(e.inputBuffer.getChannelData(0), actx.sampleRate);
+  const mute = actx.createGain(); mute.gain.value = 0;
+  src.connect(proc); proc.connect(mute); mute.connect(actx.destination);   // Safari necesita que el nodo llegue a la salida
+  total = 0; lockUntil = 0.6;  // ignorar el primer medio segundo
+  setState('armed', 'Listo: pateá', 'armed');
+  $('#start').textContent = '■ Parar'; $('#start').className = 'btn stop';
+  keepAwake();
+}
+function stop() {
+  try { proc && proc.disconnect(); } catch {}
+  try { stream && stream.getTracks().forEach(t => t.stop()); } catch {}
+  try { actx && actx.close(); } catch {}
+  actx = null; proc = null; stream = null; state = 'idle';
+  $('#state').textContent = 'Pausado'; $('#state').className = 'state';
+  $('#start').textContent = '🎤 Empezar'; $('#start').className = 'btn pri';
+}
+$('#start').onclick = start;
+$('#rearm').onclick = () => { if (actx) { lockUntil = 0; setState('armed', 'Listo: pateá', 'armed'); } };
+
+// La interfaz se actualiza en cada cuadro con lo que detectó el audio
+function frame() {
+  while (events.length) {
+    const ev = events.shift();
+    if (ev.type === 'shot') addShot(ev.kmh);
+    else { $('#state').textContent = ev.text; $('#state').className = 'state ' + (ev.cls || ''); }
+  }
+  $('#lvl').style.width = levelPct(peak) + '%';
+  $('#lvl').style.background = peak > Math.max(thrFromSens(S.sens), bg * 8) ? 'var(--gold)' : 'var(--acc)';
+  peak *= 0.85;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- pantalla siempre encendida ---------- */
+let wakeLock = null, wantAwake = false;
+async function keepAwake() {
+  wantAwake = true; let ok = false;
+  try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); ok = true; } } catch {}
+  if (!ok) { try { const p = $('#nosleep').play(); if (p && p.catch) p.catch(() => {}); } catch {} }
+}
+document.addEventListener('visibilitychange', () => { if (wantAwake && document.visibilityState === 'visible' && !wakeLock) keepAwake(); });
+
+paintSettings(); paintStats(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
