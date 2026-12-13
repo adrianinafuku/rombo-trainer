@@ -57,3 +57,6 @@ Sin conexión: un solo celular detrás de quien pasa, dividido en **izquierda / 
 4. “No vale el último” borra un tiro con mala técnica.
 
 Mide la velocidad promedio pie → pared. Con 4–6 m anda bien.
+
+## ⌚ App para Apple Watch
+En `watch-app/`: mide velocidad de pierna, carga, seguimiento y rotación de cadera con el reloj en el tobillo o la cintura. Instrucciones en `watch-app/README.md`.
