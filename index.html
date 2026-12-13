@@ -235,6 +235,8 @@ const LEVELS = {
   color:     { name:'4 · Color cantado', min:2, help:'Cada pantalla muestra un color distinto y el control canta uno en voz alta. Tiene que haber mirado todas antes de recibir para saber dónde está ese color.' },
   presion:   { name:'5 · Presión', min:1, help:'Se prende una en rojo (!): de ahí viene el rival. Controla alejándose, hacia el lado contrario. Si el rojo está a su espalda (arco / girá), la devuelve de primera.' },
   mezcla:    { name:'6 · Mezcla', min:1, help:'Cada pase es un nivel al azar entre 1, 2, 3 y 5. Tiene que leer qué le piden, no sólo dónde.' },
+  escaneo:   { name:'7 · Escaneo', min:1, gap:700, help:'Apenas pasás, una pantalla muestra un número (en blanco) mientras la pelota viaja; después se prende la verde. Tiene que decir el número en voz alta y controlar hacia la verde. Si no miró antes de recibir, no sabe el número.' },
+  resorte:   { name:'8 · Resorte', min:1, gap:350, help:'Todas las pantallas destellan en amarillo y enseguida sale la verde. Con el amarillo hace el paso preparatorio (cargar el peso, rodillas flexionadas) y con la verde sale como resorte. Hasta que tenga el alta, que cargue sin saltar.' },
 };
 
 const DEFAULTS = { scen:'rombo', level:'luz', mode:'auto', interval:6, delay:500, dur:1500, cue:true, voice:true, stationBeep:false };
@@ -435,7 +437,7 @@ function makeSignal(levelId, active, scen, hist) {
   if (lv === 'mezcla') lv = pick(['luz', 'verdeRojo', 'toques', 'presion'].filter(l => LEVELS[l].min <= active.length));
   const target = pickTarget(active, hist);
   const g = p => p.glyph || '';
-  const map = {}; let info = '', speak = null, big = null;
+  const map = {}; let info = '', speak = null, big = null, pre = null;
   switch (lv) {
     case 'luz':
       map[target.id] = { bg: C.go, fg: '#000', txt: g(target) };
@@ -466,9 +468,24 @@ function makeSignal(levelId, active, scen, hist) {
       map[target.id] = { bg: C.stop, fg: '#fff', txt: '!' };
       info = 'Rival desde ' + target.label + ' → ' + oppText(scen, target);
       break;
+    case 'escaneo': {
+      const where = pick(active), n = 1 + rnd(9);
+      pre = { at:'pass', map:{ [where.id]: { bg:'#ffffff', fg:'#000', txt:String(n) } } };
+      map[target.id] = { bg: C.go, fg: '#000', txt: g(target) };
+      info = 'Número ' + n + ' (' + where.label + ') · → ' + target.label;
+      big = { bg:'#ffffff', fg:'#000', txt:String(n) };
+      break;
+    }
+    case 'resorte': {
+      const all = {}; active.forEach(p => all[p.id] = { bg:'#ffd600', fg:'#000', txt:'' });
+      pre = { at:'before', dur:250, map: all };
+      map[target.id] = { bg: C.go, fg: '#000', txt: g(target) };
+      info = '¡Cargá! → ' + target.label;
+      break;
+    }
   }
   if (levelId === 'mezcla') info = '[' + LEVELS[lv].name.split(' · ')[1] + '] ' + info;
-  return { lv, target, map, info, speak, big };
+  return { lv, target, map, info, speak, big, pre };
 }
 
 /* =========================================================
@@ -493,7 +510,8 @@ class Engine {
       beep(660, 70); this.later(500, () => beep(660, 70)); this.later(1000, () => beep(1320, 260));
     }
     this.later(lead, () => this.pass());
-    const total = Math.max(s.interval * 1000, lead + s.delay + s.dur + 1200);
+    const gap = LEVELS[s.level].gap || 0;
+    const total = Math.max(s.interval * 1000, lead + Math.max(s.delay, gap) + s.dur + 1200);
     this.later(total, () => this.cycle());
   }
   pass() {
@@ -502,7 +520,14 @@ class Engine {
     if (!active.length) { this.o.onInfo('No hay pantallas conectadas'); return; }
     if (active.length < lv.min) { this.o.onInfo('Este nivel necesita al menos ' + lv.min + ' pantallas'); return; }
     const sig = makeSignal(s.level, active, this.o.scen(), this.hist);
-    this.later(s.delay, () => {
+    // Señal previa (número para escanear / destello para cargar el peso)
+    const sigAt = Math.max(s.delay, lv.gap || 0);
+    if (sig.pre) {
+      const preAt = sig.pre.at === 'pass' ? 0 : sigAt - lv.gap;
+      const preDur = sig.pre.dur || (sigAt - preAt);
+      this.later(preAt, () => { if (this.running) this.o.emitRaw(sig.pre.map, preDur); });
+    }
+    this.later(sigAt, () => {
       if (!this.running) return;
       this.rep++;
       this.hist.push(sig.target.id); if (this.hist.length > 6) this.hist.shift();
@@ -636,6 +661,7 @@ const ctrl = {
         $('#c-count').textContent = rep + (rep === 1 ? ' pase' : ' pases');
       },
       emitOff: () => { this.broadcast({ t:'off' }); this.setLit({}, 0); },
+      emitRaw: (map, dur) => { this.broadcast({ t:'show', rep:0, map, dur, beep:false }); this.setLit(map, dur); },
       onInfo: t => { $('#c-info').textContent = t; },
       onState: () => this.paintRun(),
     });
@@ -821,6 +847,7 @@ const solo = {
     this.engine = new Engine({
       settings: () => this.s, scen: () => SOLO, active: () => SOLO.pos,
       emit: (sig, dur) => display.render(sig.map, dur),
+      emitRaw: (map, dur) => display.render(map, dur),
       emitOff: () => display.off(), onInfo: () => {}, onState: () => {},
     });
     $('#s-start').onclick = () => this.run();

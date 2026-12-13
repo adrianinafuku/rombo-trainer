@@ -36,6 +36,8 @@ No hace falta tener todas las pantallas: las señales sólo salen en las posicio
 4. **Color cantado** — cada pantalla de un color distinto, el control canta uno en voz alta: hacia ese color. Obliga a mirar todas antes de recibir.
 5. **Presión** — una pantalla roja (!) = rival desde ahí: controla hacia el lado contrario. Si el rojo está a la espalda (arco / girá), la devuelve de primera.
 6. **Mezcla** — nivel al azar en cada pase entre 1, 2, 3 y 5.
+7. **Escaneo** — apenas pasás, una pantalla muestra un número mientras la pelota viaja; después se prende la verde. Dice el número en voz alta y controla hacia la verde.
+8. **Resorte** — destello amarillo en todas (paso preparatorio: cargar el peso) y enseguida la verde para salir. Hasta tener el alta, cargar sin saltar.
 
 ## Una sola pantalla
 Sin conexión: un solo celular detrás de quien pasa, dividido en **izquierda / girá / derecha**. Sirve con todos los niveles.
