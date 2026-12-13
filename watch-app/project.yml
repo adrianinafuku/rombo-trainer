@@ -1,0 +1,27 @@
+name: Patada
+options:
+  bundleIdPrefix: com.adrianinafuku
+  deploymentTarget:
+    watchOS: "10.0"
+targets:
+  Patada:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Patada
+    info:
+      path: Patada/Info.plist
+      properties:
+        CFBundleDisplayName: Patada
+        WKApplication: true
+        WKWatchOnly: true
+        WKBackgroundModes:
+          - physical-therapy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adrianinafuku.patada
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"

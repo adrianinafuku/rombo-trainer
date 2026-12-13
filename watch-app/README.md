@@ -10,23 +10,33 @@ Pantallas (deslizar hacia arriba/abajo o con la corona): principal → detalle d
 
 ## Instalarlo (una vez)
 
-Requisitos: Mac con **Xcode** (App Store), el iPhone emparejado con el reloj y tu Apple ID (alcanza la cuenta gratis).
+Requisitos: Mac con **Xcode** (App Store, con la plataforma watchOS instalada en *Settings → Components*), el iPhone emparejado con el reloj y tu Apple ID (alcanza la cuenta gratis).
 
-1. **Xcode → Settings → Components**: instalar la plataforma **watchOS**.
-2. **File → New → Project… → watchOS → App**.
-   - Product Name: `Patada`
-   - Team: tu Apple ID (Personal Team). Si no aparece: *Xcode → Settings → Accounts → +*.
-   - Interface: SwiftUI · Language: Swift · sin tests.
-   - Si pregunta, elegí **Watch-only App**.
-3. En el navegador de archivos de Xcode, dentro de la carpeta **Patada Watch App**, borrá `ContentView.swift` y `PatadaApp.swift` (*Move to Trash*).
-4. Arrastrá los 3 archivos de `watch-app/Patada/` (`PatadaApp.swift`, `ContentView.swift`, `MotionEngine.swift`) a esa carpeta. Marcá **Copy items if needed** y el target **Patada Watch App**.
-5. Seleccioná el target **Patada Watch App → Signing & Capabilities → + Capability → Background Modes**, y en *Session Type* elegí **Physical therapy**. Esto permite que siga midiendo aunque se apague la pantalla.
-6. En *General*, poné **Minimum Deployments: watchOS 10.0**.
-7. **Modo desarrollador**:
-   - En el iPhone: *Ajustes → Privacidad y seguridad → Modo de desarrollador* → activar (reinicia).
-   - En el reloj: *Configuración → Privacidad y seguridad → Modo de desarrollador* → activar (reinicia). Si no aparece, aparece después de intentar correr la app una vez desde Xcode.
-8. Arriba en Xcode elegí como destino tu **Apple Watch** y tocá ▶︎ (Run). La primera vez tarda (prepara el reloj para desarrollo). Tené el reloj desbloqueado y cerca del iPhone/Mac.
-9. Si el reloj dice que el desarrollador no es confiable: en el iPhone, *Ajustes → General → VPN y gestión de dispositivos* → tu Apple ID → *Confiar*.
+### Opción rápida (XcodeGen)
+
+```bash
+brew install xcodegen
+git clone https://github.com/adrianinafuku/rombo-trainer
+cd rombo-trainer/watch-app
+xcodegen
+open Patada.xcodeproj
+```
+
+En Xcode: target **Patada → Signing & Capabilities → Team**: tu Apple ID (Personal Team). Si el bundle id da conflicto, cambialo (por ej. `com.tunombre.patada`). Después seguí desde el paso **Modo desarrollador**.
+
+### Opción manual (sin XcodeGen)
+
+1. **File → New → Project… → watchOS → App**, nombre `Patada`, Team tu Apple ID, SwiftUI, sin tests (Watch-only App).
+2. Borrá los `ContentView.swift` y `PatadaApp.swift` que genera y arrastrá los 3 archivos de `watch-app/Patada/` (Copy items if needed, target marcado).
+3. **Signing & Capabilities → + Capability → Background Modes** → *Session Type*: **Physical therapy**.
+4. **General → Minimum Deployments**: watchOS 10.0.
+
+### Modo desarrollador y primera instalación
+
+1. En el iPhone: *Ajustes → Privacidad y seguridad → Modo de desarrollador* → activar (reinicia).
+2. En el reloj: *Configuración → Privacidad y seguridad → Modo de desarrollador* → activar (reinicia). Si no aparece, aparece después del primer intento de correr la app desde Xcode.
+3. En Xcode elegí como destino tu **Apple Watch** y ▶︎ (Run). La primera vez tarda. Reloj desbloqueado y cerca.
+4. Si dice que el desarrollador no es confiable: en el iPhone, *Ajustes → General → VPN y gestión de dispositivos* → tu Apple ID → *Confiar*.
 
 Con cuenta gratis, la app **vence a los 7 días**: se vuelve a instalar con ▶︎ desde Xcode y listo (los récords se conservan).
 
